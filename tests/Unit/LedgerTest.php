@@ -196,6 +196,26 @@ final class LedgerTest extends WP_UnitTestCase {
 		$this->assertSame( 1, $this->ledger->balance( self::PAT ) );
 	}
 
+	public function test_one_lot_is_taken_back(): void {
+		$wrong = $this->ledger->add( self::PAT, 5, [ 'expires' => '2027-02-01 00:00:00' ] )->id;
+		$this->ledger->add( self::PAT, 3 );
+		$this->ledger->spend( self::PAT, 2, 'unlock:1' );
+
+		$this->assertSame( 3, $this->ledger->take_back( $wrong, 'Added by mistake' ), 'What is left of it.' );
+		$this->assertSame( 0, $this->ledger->take_back( $wrong ), 'Once.' );
+		$this->assertSame( 0, $this->ledger->take_back( 999 ), 'Not there.' );
+		$this->assertSame( 3, $this->ledger->balance( self::PAT ), 'The other lot is as it was.' );
+	}
+
+	public function test_credits_set_aside_are_not_taken_back(): void {
+		$lot = $this->ledger->add( self::PAT, 5 )->id;
+
+		$this->ledger->hold( $lot );
+
+		$this->assertSame( 0, $this->ledger->take_back( $lot ) );
+		$this->assertSame( 5, $this->ledger->release( $lot ) );
+	}
+
 	public function test_nothing_is_not_a_number_of_credits(): void {
 		$this->assertSame( Ledger::NONE, $this->ledger->add( self::PAT, 0 )->get_error_code() );
 		$this->assertSame( Ledger::NONE, $this->ledger->add( 0, 5 )->get_error_code() );

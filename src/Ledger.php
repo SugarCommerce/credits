@@ -199,6 +199,41 @@ final class Ledger {
 	}
 
 	/**
+	 * Take away what is left of one lot: credits added by mistake. What was
+	 * spent of it already stays spent, and a second time does nothing.
+	 *
+	 * @param int    $lot_id The lot.
+	 * @param string $note   Why, for the history.
+	 *
+	 * @return int|WP_Error How many went.
+	 * @since 1.0.0
+	 */
+	public function take_back( int $lot_id, string $note = '' ): int|WP_Error {
+		$lot = $this->store->get( $lot_id );
+
+		if ( ! $lot ) {
+			return 0;
+		}
+
+		return $this->alone(
+			$lot->account,
+			function () use ( $lot_id, $note ): int {
+				$lot = $this->store->get( $lot_id );
+
+				// Held or run out, they are out of the balance already.
+				if ( ! $lot || $lot->remaining < 1 || ! $lot->is_active() || self::is_over( $lot, self::now() ) ) {
+					return 0;
+				}
+
+				$this->store->change( $lot_id, 0, $lot->status );
+				$this->store->write( new Movement( $lot_id, $lot->account, Movement::REMOVED, -$lot->remaining, '', $note ) );
+
+				return $lot->remaining;
+			}
+		);
+	}
+
+	/**
 	 * Undo a spend: each credit goes back to the lot it came from, with
 	 * that lot's end. A second time does nothing.
 	 *

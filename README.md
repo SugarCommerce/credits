@@ -57,6 +57,7 @@ if ( is_wp_error( $spent ) && Ledger::SHORT === $spent->get_error_code() ) {
 }
 
 $ledger->put_back( $customer_id, 'unlock:12' );  // 5
+$ledger->take_back( $lot_id, 'Added by mistake' ); // how many were left of it
 $ledger->hold( $lot_id, 'Order refunded' );      // how many were set aside
 $ledger->release( $lot_id );
 $ledger->expire();                               // from a daily job: credits run out, by account
